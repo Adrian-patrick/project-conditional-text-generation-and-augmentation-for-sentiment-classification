@@ -1,81 +1,93 @@
 # Multi-Dataset Conditional Text Generation and Augmentation for Sentiment & Emotion Classification
 
-This repository implements a unified pipeline across three datasets—TweetEval, GoEmotions, and DAIR Emotion—performing conditional text generation with SmolLM-135 for data augmentation and fine-tuning transformer classifiers to address class imbalance and improve performance on minority classes.
+This repository contains the code, notebooks and model checkpoints for a final-year research project on data augmentation for sentiment and emotion classification. Three datasets are used: TweetEval sentiment (3 classes), a single-label subset of GoEmotions, and DAIR Emotion (6 classes). For each dataset, SmolLM-135M-Instruct is fine-tuned to generate text from a control token such as `[JOY]`. The generated text is used to fill minority classes, and RoBERTa classifiers are trained on the original data and on the augmented data, with hyperparameters tuned by Optuna.
 
-## Project Overview
+## Method
 
-- **Datasets**  
-  - **TweetEval**: Three-way sentiment classification (Negative, Neutral, Positive)  
-  - **GoEmotions**: Twenty-seven fine-grained emotion classes  
-  - **DAIR Emotion**: Six core emotions (sadness, joy, love, anger, fear, surprise)
+1. Clean the text and map dataset labels to control tokens.
+2. Fine-tune SmolLM-135M-Instruct on the dataset so it can generate text from a control token.
+3. Generate synthetic examples for the minority classes and merge them with the original training data.
+4. Fine-tune a RoBERTa classifier on the original data and on the augmented data, tuning hyperparameters with Optuna.
+5. Compare accuracy and macro F1 for both classifiers.
 
-- **Preprocessing**  
-  - Text cleaning: lowercase, remove URLs, mentions, hashtags, emojis, non-alphanumeric characters  
-  - Control tokens prepended (e.g., `[POSITIVE]`, `[JOY]`, `[SADNESS]`)  
-  - Tokenization with fixed max length, padding, and attention masks
+```mermaid
+flowchart LR
+    A[Original dataset] --> B[Clean text and map labels to control tokens]
+    B --> C[Fine-tune SmolLM-135M-Instruct]
+    C --> D[Generate synthetic text for minority classes]
+    A --> E[Original training data]
+    D --> F[Augmented training data]
+    E --> G[RoBERTa classifier - original]
+    F --> H[RoBERTa classifier - augmented]
+    G --> I[Compare accuracy and macro F1]
+    H --> I
+```
 
-- **Conditional Generation for Augmentation**  
-  - Fine-tune SmolLM-135M-Instruct on each dataset with sentiment/emotion prefixes  
-  - Generate synthetic examples for underrepresented classes using diverse prompt stems  
-  - Achieve balanced class distributions across all datasets
+## Results
 
-- **Classifier Training**  
-  - RoBERTa-based sequence classification models  
-  - Hyperparameter tuning via Optuna (learning rate, epochs, batch size)  
-  - Mixed-precision training and early stopping based on validation metrics
+| Dataset | Model | Accuracy | Macro F1 | Test rows |
+| --- | --- | --- | --- | --- |
+| TweetEval sentiment (3 classes) | Original | 0.72 | 0.71 | 11980 |
+| TweetEval sentiment (3 classes) | Augmented | 0.79 | 0.79 | 8189 |
+| GoEmotions (single-label subset) | Original | 0.58 | 0.51 | 10712 |
+| GoEmotions (single-label subset) | Augmented | 0.83 | 0.83 | 23000 |
+| DAIR Emotion (6 classes) | Original | 0.93 | 0.90 | 4000 |
+| DAIR Emotion (6 classes) | Augmented | 0.97 | 0.97 | 8114 |
 
-- **Evaluation**  
-  - Generation models: training and eval loss, perplexity  
-  - Classification models: precision, recall, F1-score, accuracy, and confusion matrices  
-  - Special focus on per-class improvements for originally minority labels
+### How to read these results
 
-## Pipeline Steps
+The augmented data was split 80/20 after the synthetic text had been added. The augmented model was therefore tested on a set that contains synthetic examples and is class balanced, while the original model was tested on real data only. The two scores are not a like-for-like comparison, and the gains cannot be attributed to augmentation alone. The next step is to score both models on the same held-out set of real examples.
 
-1. **Data Loading & Cleaning**  
-   - Load train/validation/test splits from Hugging Face  
-   - Clean text and map dataset-specific labels to unified control tokens  
-   - Visualize initial class distributions  
+## Repository structure
 
-2. **Conditional Text Generation & Augmentation**  
-   - Fine-tune generation models on each dataset  
-   - Use diverse prompt stems to generate synthetic samples for minority classes  
-   - Combine original and synthetic data to form balanced datasets  
+```
+.
+├── tweeteval/
+│   ├── tweetevalfinal2.ipynb
+│   ├── augmented_tweeteval_sentiment.csv
+│   ├── smollm/
+│   ├── roberta_classifierog/
+│   └── roberta_classifieraugmented/
+├── goemotion/
+│   ├── goemotionsfinal2.ipynb
+│   ├── augmented_go_emotions.csv
+│   ├── smollm/
+│   ├── roberta_classifierog/
+│   └── roberta_classifieraugmented/
+├── dairemotion/
+│   ├── dairemotionfinal2.ipynb
+│   ├── augmented_dair_emotion.csv
+│   ├── smollm/
+│   ├── roberta_classifierog/
+│   └── roberta_classifieraugmented/
+├── research_paper.pdf
+└── PID-130_research_paper_springer.pdf
+```
 
-3. **Classifier Fine-Tuning**  
-   - Tokenize combined datasets for classification  
-   - Train RoBERTa models on original vs. augmented data  
-   - Optimize hyperparameters with Optuna  
-   - Select best checkpoints via early stopping on validation F1
+Each dataset folder holds one notebook, the augmented CSV, the fine-tuned SmolLM checkpoints and the two RoBERTa classifiers (original and augmented). The notebooks, model weights and CSV files are stored with Git LFS.
 
-4. **Evaluation & Reporting**  
-   - Compute classification reports and confusion matrices  
-   - Compare performance before and after augmentation  
-   - Highlight gains in minority-class recall and F1-score  
+## Running it
 
-## Key Results
+```
+git lfs install
+git clone https://github.com/Adrian-patrick/project-conditional-text-generation-and-augmentation-for-sentiment-classification.git
+cd project-conditional-text-generation-and-augmentation-for-sentiment-classification
+git lfs pull
+```
 
-- **TweetEval**  
-  - Original accuracy: ~0.72, macro F1: ~0.71  
-  - Augmented accuracy: ~0.79, macro F1: ~0.79  
+Then open the notebook for the dataset you want to run (`tweetevalfinal2.ipynb`, `goemotionsfinal2.ipynb` or `dairemotionfinal2.ipynb`).
 
-- **GoEmotions** (single-label subset)  
-  - Original accuracy: ~0.58, macro F1: ~0.51  
-  - Augmented accuracy: ~0.83, macro F1: ~0.83  
+Some cells contain hard-coded local Windows paths for loading and saving files and models. Change these to match your own directory layout before running the notebook.
 
-- **DAIR Emotion**  
-  - Original accuracy: ~0.93, macro F1: ~0.90  
-  - Augmented accuracy: ~0.97, macro F1: ~0.97  
+Fine-tuning the generation model and the classifiers needs a GPU in practice.
 
-Augmentation consistently improves minority-class performance and overall balance.
+## Papers
 
-## Repository Structure
+- [research_paper.pdf](research_paper.pdf)
+- [PID-130_research_paper_springer.pdf](PID-130_research_paper_springer.pdf)
 
-- **dairemotion/**: Notebook and scripts for DAIR Emotion dataset  
-- **goemotion/**: Notebook and scripts for GoEmotions dataset  
-- **tweeteval/**: Notebook and scripts for TweetEval dataset  
+## Next steps
 
-Each folder contains a complete Jupyter notebook and supporting files for data preparation, generation, augmentation, and classification.
-
-## Contact
-
-For questions or contributions, please open an issue or submit a pull request.
+- Score the original and augmented classifiers on the same held-out set of real examples.
+- Re-split the data before augmentation, so both models are evaluated on real test data.
+- Re-run the comparison to see how much of the reported gain comes from augmentation.
